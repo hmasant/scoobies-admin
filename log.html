@@ -78,6 +78,16 @@ body{background:var(--bg);color:var(--ink);font-family:'JetBrains Mono',monospac
 .fld textarea{resize:none;height:64px;line-height:1.5;}
 .fld select{cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%3Csvg width='10' height='6' viewBox='0 0 10 6' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1L5 5L9 1' stroke='%23a8a59e' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:28px;}
 
+/* REMARK HINTS */
+.remark-hints{display:flex;gap:6px;flex-wrap:wrap;margin-top:5px;}
+.hint-chip{display:inline-flex;align-items:center;gap:4px;padding:4px 9px;border-radius:20px;font-size:9px;font-weight:600;letter-spacing:0.04em;cursor:pointer;border:1px solid var(--border);background:var(--surface2);color:var(--ink2);transition:all 0.13s;user-select:none;line-height:1;}
+.hint-chip:hover{border-color:var(--border2);color:var(--ink);background:var(--bg);}
+.hint-chip.hint-ok{border-color:var(--green-bd);background:var(--green-bg);color:var(--green);}
+.hint-chip.hint-ok:hover{background:#d4f0e3;border-color:var(--green);}
+.hint-chip.hint-bad{border-color:var(--red-bd);background:var(--red-bg);color:var(--red);}
+.hint-chip.hint-bad:hover{background:#fde0e0;border-color:var(--red);}
+.hint-plus{font-size:10px;opacity:0.7;font-weight:700;}
+
 /* TOY TOGGLE */
 .toy-toggle{display:flex;gap:6px;}
 .toy-opt{flex:1;padding:9px 10px;border-radius:8px;border:1.5px solid var(--border);background:var(--surface2);cursor:pointer;transition:all 0.14s;text-align:center;font-size:11px;font-weight:600;color:var(--ink2);}
@@ -286,6 +296,14 @@ body{background:var(--bg);color:var(--ink);font-family:'JetBrains Mono',monospac
             <div class="fld">
               <label>Remark</label>
               <textarea id="inp-remark" placeholder="Notes, observations…" onkeydown="handleFormKey(event)"></textarea>
+              <div class="remark-hints">
+                <div class="hint-chip hint-ok" onclick="applyHint('Answered Appropriately')" title="Answered Appropriately">
+                  <span class="hint-plus">+</span> Answered Appropriately
+                </div>
+                <div class="hint-chip hint-bad" onclick="applyHint('Answered Inappropriately')" title="Answered Inappropriately">
+                  <span class="hint-plus">+</span> Answered Inappropriately
+                </div>
+              </div>
             </div>
           </div>
 
@@ -440,7 +458,6 @@ async function loadEntries() {
     const res  = await fetch(`${API_BASE}/api/logs/today`, { headers: authHeaders() });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
-    // Map server IDs to the shape the rest of the UI expects
     entries = data.entries.map(e => ({ ...e, id: e.id }));
     renderLog();
     updateStats();
@@ -475,6 +492,17 @@ function selectToy(toy) {
 // ─── TIME ─────────────────────────────────────────────
 function setNowTime() {
   document.getElementById('inp-time').value = currentTimeIST();
+}
+
+// ─── REMARK HINTS ─────────────────────────────────────
+function applyHint(text) {
+  const ta = document.getElementById('inp-remark');
+  const cur = ta.value.trim();
+  // Append with separator if there's already content, otherwise just set
+  ta.value = cur ? cur + ' — ' + text : text;
+  ta.focus();
+  // Place cursor at end
+  ta.selectionStart = ta.selectionEnd = ta.value.length;
 }
 
 // ─── ADD ENTRY ────────────────────────────────────────
@@ -611,7 +639,7 @@ async function confirmNewDay() {
   }
 }
 
-// ─── GENERATE CSV (unchanged — works from in-memory entries) ──────────────
+// ─── GENERATE CSV ─────────────────────────────────────
 function generateCsv() {
   const date = todayIST();
   let csv = `Date,${date}\n`;
@@ -635,7 +663,7 @@ function exportCsv() {
   showToast('CSV exported', false, true);
 }
 
-// ─── SEND LOG (unchanged) ─────────────────────────────
+// ─── SEND LOG ─────────────────────────────────────────
 async function sendLog() {
   if (!entries.length) { showToast('No entries to send', true); return; }
 
@@ -670,7 +698,7 @@ async function sendLog() {
     document.getElementById('send-sent').classList.add('show');
 
     const now = currentTimeIST();
-    localStorage.setItem('scoobies_log_lastsent', now);   // last-sent indicator only
+    localStorage.setItem('scoobies_log_lastsent', now);
     updateLastSent();
     showToast('Log sent successfully', false, true);
 
