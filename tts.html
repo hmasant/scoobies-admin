@@ -159,6 +159,24 @@ textarea#tts-text::placeholder{color:var(--ink3);}
 .hist-dl:hover{background:var(--green-bg);border-color:var(--green-bd);color:var(--green);}
 .hist-dl:disabled{opacity:0.35;cursor:not-allowed;}
 
+/* PLAY ANY AUDIO */
+.paa-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden;max-width:1100px;}
+.paa-hdr{padding:14px 22px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.paa-title{font-family:'Bricolage Grotesque',sans-serif;font-size:13px;font-weight:700;}
+.paa-sub{font-size:10px;color:var(--ink3);margin-top:2px;}
+.paa-body{padding:20px 22px;display:flex;flex-direction:column;gap:14px;}
+.paa-grid{display:grid;grid-template-columns:1fr 220px;gap:12px;align-items:end;}
+.paa-fld label{display:block;font-size:9px;color:var(--ink3);letter-spacing:0.17em;text-transform:uppercase;margin-bottom:6px;}
+.paa-fld input{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px 13px;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--ink);outline:none;transition:border-color 0.18s;}
+.paa-fld input:focus{border-color:var(--ink);}
+.paa-fld input::placeholder{color:var(--ink3);}
+.paa-fld-hint{font-size:9px;color:var(--ink3);margin-top:5px;line-height:1.5;}
+.paa-status{border-radius:9px;padding:10px 13px;font-size:10px;display:none;align-items:center;gap:8px;line-height:1.5;}
+.paa-status.show{display:flex;}
+.paa-status.paa-pushing{background:rgba(29,78,216,0.07);border:1px solid var(--blue-bd);color:var(--blue);}
+.paa-status.paa-ok{background:var(--green-bg);border:1px solid var(--green-bd);color:var(--green);}
+.paa-status.paa-err{background:var(--red-bg);border:1px solid var(--red-bd);color:var(--red);}
+
 /* SPINNER */
 .spinner{width:14px;height:14px;border:2px solid rgba(255,255,255,0.3);border-top-color:#fff;border-radius:50%;animation:spin 0.7s linear infinite;flex-shrink:0;}
 .spinner-amber{border-color:var(--amber-bd);border-top-color:var(--amber);}
@@ -419,6 +437,58 @@ textarea#tts-text::placeholder{color:var(--ink3);}
 
       </div><!-- /right col -->
     </div><!-- /tts-layout -->
+
+    <!-- PLAY ANY AUDIO -->
+    <div class="paa-card">
+      <div class="paa-hdr">
+        <div>
+          <div class="paa-title">Play Any Audio on Device</div>
+          <div class="paa-sub">Push any audio URL directly to a toy — no TTS conversion needed.</div>
+        </div>
+      </div>
+      <div class="paa-body">
+        <div class="paa-grid">
+          <div class="paa-fld">
+            <label>Audio URL</label>
+            <input type="text" id="paa-url" placeholder="https://example.com/audio.mp3"
+              onkeydown="if(event.key==='Enter')playAnyAudio()">
+            <div class="paa-fld-hint">Any publicly accessible .mp3 / .wav / .ogg link.</div>
+          </div>
+          <div class="paa-fld">
+            <label>Device ID / MAC</label>
+            <input type="text" id="paa-device" placeholder="cc:ba:97:12:c6:3e or hi123"
+              onkeydown="if(event.key==='Enter')playAnyAudio()">
+          </div>
+        </div>
+
+        <div class="paa-status paa-pushing" id="paa-pushing">
+          <div class="spinner spinner-blue"></div>
+          <span>Pushing audio to device…</span>
+        </div>
+        <div class="paa-status paa-ok" id="paa-ok">
+          <span style="font-size:14px;">✓</span>
+          <span>Playing on device now!</span>
+        </div>
+        <div class="paa-status paa-err" id="paa-err">
+          <span style="font-size:14px;">✗</span>
+          <span id="paa-err-msg">Push failed.</span>
+        </div>
+
+        <div style="display:flex;gap:10px;align-items:center;">
+          <button class="btn btn-blue" id="paa-btn"
+            style="padding:11px 22px;"
+            onclick="playAnyAudio()">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="5,3 19,12 5,21"/>
+            </svg>
+            Play on Device
+          </button>
+          <button class="btn btn-outline" onclick="document.getElementById('paa-url').value='';document.getElementById('paa-device').value='';resetPaaStatus();">
+            Clear
+          </button>
+        </div>
+      </div>
+    </div>
 
     <!-- HISTORY -->
     <div class="history-card">
@@ -730,6 +800,51 @@ function renderHistory() {
           : `<button class="hist-dl" disabled>—</button>`}
         </div>
       </div>`).join('');
+}
+
+// ─── PLAY ANY AUDIO ───────────────────────────────────
+async function playAnyAudio() {
+  const url      = document.getElementById('paa-url').value.trim();
+  const deviceId = document.getElementById('paa-device').value.trim();
+
+  if (!url)      { showToast('Enter an audio URL', true); return; }
+  if (!deviceId) { showToast('Enter a Device ID', true); return; }
+
+  const btn = document.getElementById('paa-btn');
+  btn.disabled = true;
+  btn.innerHTML = `<div class="spinner" style="width:12px;height:12px;border-width:2px;"></div> Pushing…`;
+
+  resetPaaStatus();
+  document.getElementById('paa-pushing').classList.add('show');
+
+  try {
+    const res = await fetch(POD_URL, {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json', 'X-API-Token': POD_TOKEN },
+      body:    JSON.stringify({ device_id: deviceId, voice_url: url }),
+    });
+    if (!res.ok) {
+      const e = await res.json().catch(() => ({}));
+      throw new Error(e.detail || e.message || `Push failed (${res.status})`);
+    }
+    document.getElementById('paa-pushing').classList.remove('show');
+    document.getElementById('paa-ok').classList.add('show');
+    showToast('Playing on device!', false, true);
+  } catch (e) {
+    document.getElementById('paa-pushing').classList.remove('show');
+    document.getElementById('paa-err-msg').textContent = e.message;
+    document.getElementById('paa-err').classList.add('show');
+    showToast(e.message, true);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5,3 19,12 5,21"/></svg> Play on Device`;
+  }
+}
+
+function resetPaaStatus() {
+  ['paa-pushing','paa-ok','paa-err'].forEach(id =>
+    document.getElementById(id).classList.remove('show')
+  );
 }
 
 // ─── UTILS ────────────────────────────────────────────
