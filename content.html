@@ -306,6 +306,14 @@ body{background:var(--bg);color:var(--ink);font-family:'JetBrains Mono',monospac
           </select>
         </div>
 
+        <div class="fld">
+          <label>Language</label>
+          <select id="up-language">
+            <option value="english">🇬🇧 English</option>
+            <option value="hindi">🇮🇳 Hindi</option>
+          </select>
+        </div>
+
         <!-- AUDIO DROP ZONE -->
         <div class="fld">
           <label>Audio File (.mp3)</label>
@@ -604,7 +612,7 @@ function renderGrid() {
       <div style="display:flex;">${thumb}</div>
       <div>
         <div class="cg-name">${esc(name)}</div>
-        ${id ? `<div class="cg-id">#${esc(String(id).slice(0, 16))}</div>` : ''}
+        ${id ? `<div class="cg-id">#${esc(String(id).slice(0, 16))} · ${item.language === 'hindi' ? '🇮🇳 Hindi' : '🇬🇧 English'}</div>` : ''}
       </div>
       <div>${playBtn}</div>
       <div><span class="type-badge ${type}">${TYPE_EMOJI[type]} ${TYPE_LABEL[type]}</span></div>
@@ -696,8 +704,9 @@ async function handleFileSelect(inputOrEvt, kind) {
 // ─── UPLOAD (3-step: PUT audio → PUT image → POST JSON) ──
 // Mirrors JSX handleSubmit flow exactly
 async function doUpload() {
-  const name = document.getElementById('up-name').value.trim();
-  const type = document.getElementById('up-type').value;
+  const name     = document.getElementById('up-name').value.trim();
+  const type     = document.getElementById('up-type').value;
+  const language = document.getElementById('up-language').value;
 
   if (!name)                  { showToast('Enter a title', true); return; }
   if (!fileState.audio.ready) { showToast('Audio not ready — re-select file', true); return; }
@@ -737,6 +746,7 @@ async function doUpload() {
       data: {
         name,
         type,
+        language,
         content: fileState.audio.key,   // S3 key for audio
         image:   fileState.image.key,   // S3 key for image
       },
